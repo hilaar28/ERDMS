@@ -241,30 +241,6 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '1rem', marginTop: '1.5rem' }}>
-              {menuItems.filter(item => item.id !== 'dashboard').map(item => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveModule(item.id)}
-                  style={{
-                    padding: '1.5rem',
-                    border: '1px solid #ddd',
-                    borderRadius: '8px',
-                    backgroundColor: '#ffffff',
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                    fontSize: '1rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '0.5rem'
-                  }}
-                >
-                  <span style={{ fontSize: '2rem' }}>{item.icon}</span>
-                  {item.label}
-                </button>
-              ))}
-            </div>
           </div>
         );
       case 'documents':
