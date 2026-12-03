@@ -207,10 +207,6 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
       case 'dashboard':
         return (
           <div>
-            <h1 style={{ color: '#333', marginBottom: '1.5rem' }}>Welcome to ERDMS</h1>
-            <p style={{ color: '#666', marginBottom: '2rem' }}>
-              Electronic Records &amp; Document Management System
-            </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '1rem' }}>
               <div style={{
                 padding: '1rem',
