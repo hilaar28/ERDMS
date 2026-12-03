@@ -33,6 +33,7 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   const [incomingTasks, setIncomingTasks] = useState<any[]>([]);
   const [inProgressTasks, setInProgressTasks] = useState<any[]>([]);
   const [weeklyFinishedTasks, setWeeklyFinishedTasks] = useState<any[]>([]);
+  const [username, setUsername] = useState<string>('');
   const notificationRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -49,8 +50,9 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     const token = getToken();
     if (token) {
       setUser({ token });
+      fetchUserInfo();
     }
-     fetchUnreadCount();
+    fetchUnreadCount();
     fetchTaskSummary();
     const interval = setInterval(fetchUnreadCount, 30000);
     return () => clearInterval(interval);
@@ -111,6 +113,22 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
       }
     } catch (error) {
       console.error('Failed to fetch task summary:', error);
+    }
+  };
+
+  const fetchUserInfo = async () => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const response = await fetch(`${API_URL.replace('/documents', '/auth')}/me`, {
+        headers: getAuthHeaders()
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setUsername(data.user.username || data.user.full_name || '');
+      }
+    } catch (error) {
+      console.error('Failed to fetch user info:', error);
     }
   };
 
@@ -398,6 +416,9 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
               }}
               title="Notifications"
             >
+              {username && (
+                <span style={{ color: '#fff', fontWeight: 500 }}>{username}</span>
+              )}
               🔔
               {unreadCount > 0 && (
                 <span style={{
