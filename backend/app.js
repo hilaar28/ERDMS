@@ -34,9 +34,19 @@ const PORT = process.env.PORT || 3000;
 // No route here actually relies on cookies/credentials, so credentials are
 // left off; the allowed origin is configurable via env for real deployments
 // and falls back to the Vite dev server origin for local development.
-const allowedOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
+const privateLanOrigin = /^http:\/\/(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}):5173$/;
 app.use(cors({
-  origin: allowedOrigin
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin) || privateLanOrigin.test(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new Error('Origin not allowed by CORS'));
+  }
 }));
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));

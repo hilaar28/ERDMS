@@ -1,5 +1,7 @@
 import express from 'express';
 import { requireAuth, requireRole, requirePermission } from '../middleware/auth.js';
+import { getUserPermissionsAndRoles } from '../models/rbac.js';
+import pool from '../db.js';
 import {
   getAuditTrail,
   getAllAuditTrail,
@@ -12,6 +14,44 @@ import {
 const router = express.Router();
 
 router.use(requireAuth);
+
+router.get('/dashboard-summary', async (req, res) => {
+  try {
+    const { roles } = await getUserPermissionsAndRoles(req.user.id);
+    const canViewAuditSummary = roles.some(role =>
+      role.name === 'Administrator' || role.name === 'Records Officer'
+    );
+    if (!canViewAuditSummary) {
+      return res.status(403).json({ error: 'Insufficient role privileges' });
+    }
+
+    const [daily, actions] = await Promise.all([
+      pool.query(`
+        SELECT TO_CHAR(date_trunc('day', created_at), 'YYYY-MM-DD') AS label,
+               COUNT(*)::INTEGER AS count
+        FROM audit_trail
+        WHERE is_immutable = TRUE
+          AND created_at >= CURRENT_DATE - INTERVAL '13 days'
+        GROUP BY date_trunc('day', created_at)
+        ORDER BY date_trunc('day', created_at)
+      `),
+      pool.query(`
+        SELECT action AS label, COUNT(*)::INTEGER AS count
+        FROM audit_trail
+        WHERE is_immutable = TRUE
+          AND created_at >= CURRENT_TIMESTAMP - INTERVAL '30 days'
+        GROUP BY action
+        ORDER BY count DESC, action ASC
+        LIMIT 6
+      `)
+    ]);
+
+    res.json({ data: { daily: daily.rows, actions: actions.rows } });
+  } catch (error) {
+    console.error('Error fetching audit dashboard summary:', error);
+    res.status(500).json({ error: 'Failed to fetch audit dashboard summary' });
+  }
+});
 
 router.get('/documents/:id', requirePermission('document:search'), async (req, res) => {
   try {

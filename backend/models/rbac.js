@@ -62,6 +62,20 @@ export async function initializeAuthTables() {
       )
     `);
 
+    // Keep one assignment for each user/role pair before enforcing uniqueness.
+    await pool.query(`
+      DELETE FROM user_roles duplicate
+      USING user_roles keeper
+      WHERE duplicate.user_id = keeper.user_id
+        AND duplicate.role_id = keeper.role_id
+        AND duplicate.id > keeper.id
+    `);
+
+    await pool.query(`
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_user_roles_user_role_unique
+      ON user_roles (user_id, role_id)
+    `);
+
     await pool.query(`
       CREATE INDEX IF NOT EXISTS idx_user_roles_user_id ON user_roles(user_id)
     `);

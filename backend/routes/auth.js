@@ -229,7 +229,20 @@ router.get('/me', requireAuth, async (req, res) => {
 
 router.get('/users', requireAuth, requirePermission('user:read'), async (req, res) => {
   try {
-    const result = await pool.query('SELECT id, username, email, full_name, is_active, created_at FROM users');
+    const result = await pool.query(`
+      SELECT u.id, u.username, u.email, u.full_name, u.is_active, u.created_at,
+             COALESCE((
+               SELECT json_agg(
+                 json_build_object('id', r.id, 'name', r.name, 'description', r.description)
+                 ORDER BY r.name
+               )
+               FROM user_roles ur
+               JOIN roles r ON r.id = ur.role_id
+               WHERE ur.user_id = u.id
+             ), '[]'::json) AS roles
+      FROM users u
+      ORDER BY u.id
+    `);
     return res.json({ data: result.rows });
   } catch (err) {
     console.error('Get users error:', err);

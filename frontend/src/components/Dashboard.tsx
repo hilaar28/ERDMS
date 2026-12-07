@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { getToken, getAuthHeaders, clearTokens } from '../utils/auth';
+import { getToken, getAuthHeaders, clearTokens, apiFetch } from '../utils/auth';
 import DocumentList from './DocumentList';
 import DocumentRegistration from './DocumentRegistration';
 import AuthModule from './AuthModule';
@@ -14,8 +14,40 @@ import NotificationCenter from './NotificationCenter';
 import DocumentViewer from './DocumentViewer';
 import ClassificationManagement from './ClassificationManagement';
 import FolderTree from './FolderTree';
+import { HorizontalBarChart, StackedBarChart, TrendLineChart } from './DashboardInfographics';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/documents';
+
+const quickActionStyle: React.CSSProperties = {
+  border: '1px solid #ddd6fe',
+  borderRadius: '6px',
+  padding: '0.55rem 0.8rem',
+  backgroundColor: '#f5f3ff',
+  color: '#5b21b6',
+  cursor: 'pointer'
+};
+
+const textActionStyle: React.CSSProperties = {
+  border: 'none',
+  background: 'transparent',
+  color: '#6d28d9',
+  cursor: 'pointer',
+  fontWeight: 600
+};
+
+const listActionStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'flex-start',
+  gap: '0.2rem',
+  width: '100%',
+  padding: '0.65rem 0',
+  border: 'none',
+  borderBottom: '1px solid #f1f5f9',
+  background: 'transparent',
+  textAlign: 'left',
+  cursor: 'pointer'
+};
 
 const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   const [activeModule, setActiveModule] = useState('dashboard');
@@ -33,6 +65,13 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   const [incomingTasks, setIncomingTasks] = useState<any[]>([]);
   const [inProgressTasks, setInProgressTasks] = useState<any[]>([]);
   const [weeklyFinishedTasks, setWeeklyFinishedTasks] = useState<any[]>([]);
+  const [myTasks, setMyTasks] = useState<any[]>([]);
+  const [dashboardDocuments, setDashboardDocuments] = useState<any[]>([]);
+  const [monthlyRecords, setMonthlyRecords] = useState<any[]>([]);
+  const [classCounts, setClassCounts] = useState<any[]>([]);
+  const [retentionSchedule, setRetentionSchedule] = useState<any[]>([]);
+  const [auditSummary, setAuditSummary] = useState<{ daily: any[]; actions: any[] }>({ daily: [], actions: [] });
+  const [roles, setRoles] = useState<string[]>([]);
   const [username, setUsername] = useState<string>('');
   const notificationRef = useRef<HTMLDivElement>(null);
 
@@ -53,7 +92,10 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
       fetchUserInfo();
     }
     fetchUnreadCount();
+    fetchRecentNotifications();
     fetchTaskSummary();
+    fetchDashboardDocuments();
+    fetchDocumentSummary();
     const interval = setInterval(fetchUnreadCount, 30000);
     return () => clearInterval(interval);
   }, []);
@@ -62,7 +104,7 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     const token = getToken();
     if (!token) return;
     try {
-      const response = await fetch(`${API_URL.replace('/documents', '/tasks')}/me/notifications/unread/count`, {
+      const response = await apiFetch(`${API_URL.replace('/documents', '/tasks')}/me/notifications/unread/count`, {
         headers: getAuthHeaders()
       });
       if (response.ok) {
@@ -78,7 +120,7 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     const token = getToken();
     if (!token) return;
     try {
-      const response = await fetch(`${API_URL.replace('/documents', '/tasks')}/me/notifications?limit=5&unread=true`, {
+      const response = await apiFetch(`${API_URL.replace('/documents', '/tasks')}/me/notifications?limit=5&unread=true`, {
         headers: getAuthHeaders()
       });
       if (response.ok) {
@@ -94,12 +136,13 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     const token = getToken();
     if (!token) return;
     try {
-      const response = await fetch(`${API_URL.replace('/documents', '/tasks')}/me/tasks`, {
+      const response = await apiFetch(`${API_URL.replace('/documents', '/tasks')}/me/tasks`, {
         headers: getAuthHeaders()
       });
       if (response.ok) {
         const data = await response.json();
-        const tasks = data.data || [];
+        const tasks = Array.from(new Map((data.data || []).map((task: any) => [task.id, task])).values()) as any[];
+        setMyTasks(tasks);
         const now = new Date();
         const weekAgo = new Date(now);
         weekAgo.setDate(now.getDate() - 7);
@@ -116,16 +159,73 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     }
   };
 
+  const fetchDashboardDocuments = async () => {
+    try {
+      const response = await apiFetch(`${API_URL}/documents`);
+      if (response.ok) {
+        const data = await response.json();
+        setDashboardDocuments((data.data || []).slice(0, 5));
+      }
+    } catch (error) {
+      console.error('Failed to fetch dashboard documents:', error);
+    }
+  };
+
+  const fetchDocumentSummary = async () => {
+    try {
+      const response = await apiFetch(`${API_URL}/summary`);
+      if (response.ok) {
+        const data = await response.json();
+        setMonthlyRecords(data.data?.monthly || []);
+        setClassCounts(data.data?.classes || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch document summary:', error);
+    }
+  };
+
+  const fetchRetentionSchedule = async () => {
+    try {
+      const response = await apiFetch(`${API_URL.replace('/documents', '/retention')}/schedule`);
+      if (response.ok) {
+        const data = await response.json();
+        setRetentionSchedule(data.data || []);
+      }
+    } catch (error) {
+      console.error('Failed to fetch retention schedule:', error);
+    }
+  };
+
+  const fetchAuditSummary = async () => {
+    try {
+      const response = await apiFetch(`${API_URL.replace('/documents', '/audit')}/dashboard-summary`);
+      if (response.ok) {
+        const data = await response.json();
+        setAuditSummary({ daily: data.data?.daily || [], actions: data.data?.actions || [] });
+      }
+    } catch (error) {
+      console.error('Failed to fetch audit infographic data:', error);
+    }
+  };
+
   const fetchUserInfo = async () => {
     const token = getToken();
     if (!token) return;
     try {
-      const response = await fetch(`${API_URL.replace('/documents', '/auth')}/me`, {
+      const response = await apiFetch(`${API_URL.replace('/documents', '/auth')}/me`, {
         headers: getAuthHeaders()
       });
       if (response.ok) {
         const data = await response.json();
         setUsername(data.user.username || data.user.full_name || '');
+        const userRoles = (data.roles || []).map((role: any) => role.name);
+        setRoles(userRoles);
+        if (userRoles.includes('Records Officer')) {
+          fetchRetentionSchedule();
+        }
+        if (userRoles.includes('Administrator') || userRoles.includes('Records Officer')) {
+          fetchAuditSummary();
+        }
       }
     } catch (error) {
       console.error('Failed to fetch user info:', error);
@@ -185,8 +285,7 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
+    clearTokens();
     setUser(null);
     if (onLogout) onLogout();
   };
@@ -203,6 +302,101 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
   const closeModal = () => {
     setModalMode(null);
     setSelectedDocumentId(null);
+  };
+
+  const activeTasks = myTasks.filter(task => task.status !== 'completed');
+  const now = Date.now();
+  const weekFromNow = now + 7 * 24 * 60 * 60 * 1000;
+  const overdueTasks = activeTasks.filter(task => task.due_date && new Date(task.due_date).getTime() < now);
+  const dueSoonTasks = activeTasks.filter(task => {
+    if (!task.due_date) return false;
+    const dueAt = new Date(task.due_date).getTime();
+    return dueAt >= now && dueAt <= weekFromNow;
+  });
+  const pendingApprovals = activeTasks.filter(task =>
+    task.requirement_type === 'approval' || task.requirement_type === 'recommendation_approval'
+  );
+  const attentionTasks = Array.from(new Map(
+    [...overdueTasks, ...pendingApprovals, ...dueSoonTasks].map(task => [task.id, task])
+  ).values())
+    .sort((a, b) => new Date(a.due_date || '9999-12-31').getTime() - new Date(b.due_date || '9999-12-31').getTime())
+    .slice(0, 5);
+  const taskStatusSegments = [
+    { label: 'Pending', value: myTasks.filter(task => task.status === 'pending').length, color: '#3b82f6' },
+    { label: 'In progress', value: myTasks.filter(task => task.status === 'in_progress').length, color: '#8b5cf6' },
+    { label: 'Completed', value: myTasks.filter(task => task.status === 'completed').length, color: '#22c55e' },
+    { label: 'Other', value: Math.max(0, myTasks.length - myTasks.filter(task => ['pending', 'in_progress', 'completed'].includes(task.status)).length), color: '#94a3b8' }
+  ];
+  const deadlineSegments = [
+    { label: 'Overdue', color: '#dc2626' },
+    { label: 'Next 7 days', color: '#f97316' },
+    { label: '8–30 days', color: '#eab308' },
+    { label: 'Later', color: '#22c55e' }
+  ];
+  const getDeadlineSegments = (items: any[], getDaysRemaining: (item: any) => number | null) => deadlineSegments.map((segment, index) => ({
+    ...segment,
+    value: items.filter(item => {
+      const days = getDaysRemaining(item);
+      if (days === null || !Number.isFinite(days)) return false;
+      if (index === 0) return days < 0;
+      if (index === 1) return days >= 0 && days <= 7;
+      if (index === 2) return days > 7 && days <= 30;
+      return days > 30;
+    }).length
+  }));
+  const deadlineRows = [
+    { label: 'Tasks', segments: getDeadlineSegments(activeTasks, task => task.due_date ? (new Date(task.due_date).getTime() - now) / (24 * 60 * 60 * 1000) : null) },
+    ...(roles.includes('Records Officer') ? [{ label: 'Retention', segments: getDeadlineSegments(retentionSchedule, item => Number(item.days_remaining)) }] : [])
+  ];
+  const monthlyRecordMap = new Map(monthlyRecords.map(item => [item.month, Number(item.count)]));
+  const recordTrend = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (11 - index));
+    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    return { label: date.toLocaleDateString(undefined, { month: 'short' }), value: monthlyRecordMap.get(monthKey) || 0 };
+  });
+  const auditDailyMap = new Map(auditSummary.daily.map(item => [item.label, Number(item.count)]));
+  const auditTrend = Array.from({ length: 14 }, (_, index) => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() - (13 - index));
+    const dayKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    return { label: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }), value: auditDailyMap.get(dayKey) || 0 };
+  });
+
+  const renderStatCard = (
+    label: string,
+    value: number,
+    detail: string,
+    palette: { accent: string; background: string; border: string },
+    onClick: () => void
+  ) => (
+    <button
+      key={label}
+      onClick={onClick}
+      style={{
+        padding: '1rem',
+        border: `1px solid ${palette.border}`,
+        borderLeft: `4px solid ${palette.accent}`,
+        borderRadius: '8px',
+        backgroundColor: palette.background,
+        textAlign: 'left',
+        cursor: 'pointer',
+        minHeight: '104px'
+      }}
+    >
+      <span style={{ display: 'block', color: '#64748b', fontSize: '0.85rem' }}>{label}</span>
+      <strong style={{ display: 'block', margin: '0.35rem 0', color: palette.accent, fontSize: '1.8rem' }}>{value}</strong>
+      <span style={{ color: '#64748b', fontSize: '0.75rem' }}>{detail}</span>
+    </button>
+  );
+
+  const dashboardPanelStyle: React.CSSProperties = {
+    padding: '1rem',
+    border: '1px solid #e2e8f0',
+    borderRadius: '8px',
+    backgroundColor: 'white'
   };
 
   const menuItems = [
@@ -224,37 +418,123 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     switch (activeModule) {
       case 'dashboard':
         return (
-          <div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '1rem' }}>
-              <div style={{
-                padding: '1rem',
-                border: '1px solid #ddd',
-                borderRadius: '8px',
-                backgroundColor: '#e3f2fd'
-              }}>
-                <h3 style={{ margin: '0 0 0.5rem 0', color: '#1565c0', fontSize: '0.9rem' }}>Incoming Tasks</h3>
-                <p style={{ fontSize: '1.75rem', fontWeight: 'bold', margin: 0, color: '#0d47a1' }}>{incomingTasks.length}</p>
-              </div>
-              <div style={{
-                padding: '1rem',
-                border: '1px solid #ddd',
-                borderRadius: '8px',
-                backgroundColor: '#f3e5f5'
-              }}>
-                <h3 style={{ margin: '0 0 0.5rem 0', color: '#6a1b9a', fontSize: '0.9rem' }}>In Progress</h3>
-                <p style={{ fontSize: '1.75rem', fontWeight: 'bold', margin: 0, color: '#4a148c' }}>{inProgressTasks.length}</p>
-              </div>
-              <div style={{
-                padding: '1rem',
-                border: '1px solid #ddd',
-                borderRadius: '8px',
-                backgroundColor: '#fff3e0'
-              }}>
-                <h3 style={{ margin: '0 0 0.5rem 0', color: '#e65100', fontSize: '0.9rem' }}>Finished (Last 7 Days)</h3>
-                <p style={{ fontSize: '1.75rem', fontWeight: 'bold', margin: 0, color: '#e65100' }}>{weeklyFinishedTasks.length}</p>
-              </div>
-            </div>
+          <div style={{ display: 'grid', gap: '1rem' }}>
+            <section aria-label="My work summary" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
+              {renderStatCard('Incoming tasks', incomingTasks.length, 'Assigned and waiting to start', { accent: '#1d4ed8', background: '#eff6ff', border: '#bfdbfe' }, () => setActiveModule('tasks'))}
+              {renderStatCard('In progress', inProgressTasks.length, 'Tasks currently underway', { accent: '#6d28d9', background: '#f5f3ff', border: '#ddd6fe' }, () => setActiveModule('tasks'))}
+              {renderStatCard('Overdue', overdueTasks.length, 'Active tasks past their due date', { accent: '#b91c1c', background: '#fef2f2', border: '#fecaca' }, () => setActiveModule('tasks'))}
+              {renderStatCard('Due in 7 days', dueSoonTasks.length, 'Active tasks due soon', { accent: '#c2410c', background: '#fff7ed', border: '#fed7aa' }, () => setActiveModule('tasks'))}
+              {renderStatCard('Awaiting approval', pendingApprovals.length, 'Approval tasks assigned to you', { accent: '#a16207', background: '#fffbeb', border: '#fde68a' }, () => setActiveModule('tasks'))}
+              {renderStatCard('Completed this week', weeklyFinishedTasks.length, 'Tasks completed in the last 7 days', { accent: '#15803d', background: '#f0fdf4', border: '#bbf7d0' }, () => setActiveModule('tasks'))}
+            </section>
 
+            <section aria-label="Workload and deadlines" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+              <StackedBarChart title="My tasks by status" rows={[{ label: 'Tasks', segments: taskStatusSegments }]} />
+              <StackedBarChart title="Deadline outlook" rows={deadlineRows} />
+            </section>
+
+            <section aria-label="Records overview" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+              <TrendLineChart title="Records registered · last 12 months" points={recordTrend} />
+              <HorizontalBarChart
+                title="Records by class"
+                items={classCounts.map(item => ({ label: item.label, value: Number(item.count) }))}
+                emptyMessage="No classified records found."
+              />
+            </section>
+
+            {(roles.includes('Administrator') || roles.includes('Records Officer')) && (
+              <section aria-label="Audit overview" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+                <TrendLineChart title="Audit activity · last 14 days" points={auditTrend} />
+                <HorizontalBarChart
+                  title="Audit actions · last 30 days"
+                  items={auditSummary.actions.map(item => ({ label: item.label.replace(/_/g, ' '), value: Number(item.count) }))}
+                />
+              </section>
+            )}
+
+            <section aria-label="Quick actions" style={{ ...dashboardPanelStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>
+              <strong style={{ marginRight: '0.5rem' }}>Quick actions</strong>
+              <button onClick={() => setActiveModule('documents')} style={quickActionStyle}>Register a document</button>
+              <button onClick={() => setActiveModule('indexing')} style={quickActionStyle}>Search records</button>
+              <button onClick={() => setActiveModule('tasks')} style={quickActionStyle}>Manage tasks</button>
+              <button onClick={() => setActiveModule('notifications')} style={quickActionStyle}>View notifications</button>
+            </section>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
+              <section aria-label="Recent documents" style={dashboardPanelStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <h3 style={{ margin: 0 }}>Recent documents</h3>
+                  <button onClick={() => setActiveModule('document-list')} style={textActionStyle}>View all</button>
+                </div>
+                {dashboardDocuments.length > 0 ? dashboardDocuments.map(doc => (
+                  <button
+                    key={doc.id}
+                    onClick={() => setViewingDocumentId(doc.id)}
+                    style={listActionStyle}
+                  >
+                    <span style={{ fontWeight: 600 }}>{doc.name}</span>
+                    <span style={{ color: '#64748b', fontSize: '0.78rem' }}>{doc.class || 'Unclassified'} · {new Date(doc.created_at).toLocaleDateString()}</span>
+                  </button>
+                )) : <p style={{ color: '#64748b', marginBottom: 0 }}>No accessible documents yet.</p>}
+              </section>
+
+              <section aria-label="My work needing attention" style={dashboardPanelStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <h3 style={{ margin: 0 }}>My work needing attention</h3>
+                  <button onClick={() => setActiveModule('tasks')} style={textActionStyle}>Open tasks</button>
+                </div>
+                {attentionTasks.length > 0 ? attentionTasks.map(task => {
+                  const dueAt = task.due_date ? new Date(task.due_date) : null;
+                  const isOverdue = dueAt && dueAt.getTime() < Date.now();
+                  const isApproval = task.requirement_type === 'approval' || task.requirement_type === 'recommendation_approval';
+                  const status = isOverdue ? 'Overdue' : isApproval ? 'Approval needed' : 'Due soon';
+                  return (
+                    <button key={task.id} onClick={() => setActiveModule('tasks')} style={listActionStyle}>
+                      <span style={{ fontWeight: 600 }}>{task.title}</span>
+                      <span style={{ color: isOverdue ? '#b91c1c' : '#64748b', fontSize: '0.78rem' }}>
+                        {status}{dueAt ? ` · Due ${dueAt.toLocaleDateString()}` : ''}{task.document_name ? ` · ${task.document_name}` : ''}
+                      </span>
+                    </button>
+                  );
+                }) : <p style={{ color: '#64748b', marginBottom: 0 }}>No overdue, approval, or due-soon tasks.</p>}
+              </section>
+
+              <section aria-label="Unread notifications" style={dashboardPanelStyle}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <h3 style={{ margin: 0 }}>Unread notifications</h3>
+                  <button onClick={() => setActiveModule('notifications')} style={textActionStyle}>View all</button>
+                </div>
+                {recentNotifications.length > 0 ? recentNotifications.slice(0, 5).map(notification => (
+                  <button
+                    key={notification.id}
+                    onClick={() => notification.document_id ? setViewingDocumentId(notification.document_id) : setActiveModule('notifications')}
+                    style={listActionStyle}
+                  >
+                    <span>{notification.message}</span>
+                    <span style={{ color: '#64748b', fontSize: '0.78rem' }}>{new Date(notification.created_at).toLocaleString()}</span>
+                  </button>
+                )) : <p style={{ color: '#64748b', marginBottom: 0 }}>You’re all caught up.</p>}
+              </section>
+
+              {roles.includes('Records Officer') && (
+                <section aria-label="Retention schedule" style={dashboardPanelStyle}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                    <h3 style={{ margin: 0 }}>Retention actions</h3>
+                    <button onClick={() => setActiveModule('retention')} style={textActionStyle}>Open schedule</button>
+                  </div>
+                  {retentionSchedule.filter(item => Number(item.days_remaining) <= 30).slice(0, 5).map(item => (
+                    <div key={`${item.id}-${item.dispose_at}`} style={{ ...listActionStyle, cursor: 'default' }}>
+                      <span style={{ fontWeight: 600 }}>{item.name}</span>
+                      <span style={{ color: Number(item.days_remaining) < 0 ? '#b91c1c' : '#64748b', fontSize: '0.78rem' }}>
+                        {Number(item.days_remaining) < 0 ? 'Overdue' : `Due in ${Math.ceil(Number(item.days_remaining))} days`} · {item.policy_name}
+                      </span>
+                    </div>
+                  ))}
+                  {retentionSchedule.filter(item => Number(item.days_remaining) <= 30).length === 0 && <p style={{ color: '#64748b', marginBottom: 0 }}>No retention actions due in the next 30 days.</p>}
+                </section>
+              )}
+
+            </div>
           </div>
         );
       case 'documents':

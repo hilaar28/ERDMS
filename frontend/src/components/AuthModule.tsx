@@ -12,6 +12,7 @@ interface User {
   full_name: string;
   is_active: boolean;
   created_at: string;
+  roles: Role[];
 }
 
 interface Role {
@@ -52,7 +53,9 @@ const AuthModule: React.FC<AuthModuleProps> = ({ API_URL }) => {
       const response = await fetch(`${authUrl}/users`, { headers: getAuthHeaders() });
       if (response.ok) {
         const data = await response.json();
-        setUsers(data.data || []);
+        const loadedUsers: User[] = data.data || [];
+        setUsers(loadedUsers);
+        setUserRoles(Object.fromEntries(loadedUsers.map(user => [user.id, user.roles || []])));
       }
     } catch (error) {
       console.error('Failed to fetch users:', error);
@@ -412,12 +415,11 @@ const AuthModule: React.FC<AuthModuleProps> = ({ API_URL }) => {
                 <th style={{ padding: '0.75rem', textAlign: 'left' }}>Email</th>
                 <th style={{ padding: '0.75rem', textAlign: 'left' }}>Roles</th>
                 <th style={{ padding: '0.75rem', textAlign: 'left' }}>Created</th>
-                <th style={{ padding: '0.75rem', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {users.map(user => {
-                const userRoleList = userRoles[user.id] || [];
+                const userRoleList = userRoles[user.id] ?? user.roles ?? [];
                 return (
                   <tr key={user.id} style={{ borderBottom: '1px solid #eee' }}>
                     <td style={{ padding: '0.75rem' }}>{user.id}</td>
@@ -430,28 +432,6 @@ const AuthModule: React.FC<AuthModuleProps> = ({ API_URL }) => {
                         : <span style={{ color: '#999' }}>No roles</span>}
                     </td>
                     <td style={{ padding: '0.75rem' }}>{new Date(user.created_at).toLocaleDateString()}</td>
-                    <td style={{ padding: '0.75rem', textAlign: 'center' }}>
-                      <button
-                        onClick={() => {
-                          if (userRoles[user.id]) {
-                            setUserRoles(prev => ({ ...prev, [user.id]: [] }));
-                          } else {
-                            fetchUserRoles(user.id);
-                          }
-                        }}
-                        style={{
-                          padding: '0.3rem 0.6rem',
-                          backgroundColor: '#6f42c1',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          fontSize: '0.8rem'
-                        }}
-                      >
-                        {userRoles[user.id] ? 'Hide Roles' : 'Show Roles'}
-                      </button>
-                    </td>
                   </tr>
                 );
               })}

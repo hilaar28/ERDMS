@@ -186,6 +186,44 @@ router.get('/documents/:id', requireAuth, requireDocumentAccess, async (req, res
 });
 
 // Get all documents route — scoped to current user's department/ownership
+router.get('/summary', requireAuth, requirePermission('document:search'), async (req, res) => {
+  try {
+    const { clause: scopeClause, params: scopeParams } = await buildDocumentScope(req);
+    const [monthly, classes] = await Promise.all([
+      pool.query(`
+        SELECT TO_CHAR(date_trunc('month', created_at), 'YYYY-MM') AS month,
+               COUNT(*)::INTEGER AS count
+        FROM documents
+        WHERE is_deleted IS DISTINCT FROM TRUE
+          AND created_at >= date_trunc('month', CURRENT_TIMESTAMP) - INTERVAL '11 months'
+          ${scopeClause}
+        GROUP BY date_trunc('month', created_at)
+        ORDER BY date_trunc('month', created_at)
+      `, scopeParams),
+      pool.query(`
+        SELECT COALESCE(NULLIF(BTRIM(d.class), ''), c.name, 'Unclassified') AS label,
+               COUNT(*)::INTEGER AS count
+        FROM documents d
+        LEFT JOIN classes c ON d.class_id = c.id
+        WHERE d.is_deleted IS DISTINCT FROM TRUE ${scopeClause}
+        GROUP BY COALESCE(NULLIF(BTRIM(d.class), ''), c.name, 'Unclassified')
+        ORDER BY count DESC, label ASC
+        LIMIT 6
+      `, scopeParams)
+    ]);
+
+    res.json({
+      data: {
+        monthly: monthly.rows,
+        classes: classes.rows
+      }
+    });
+  } catch (error) {
+    console.error('Document summary error:', error);
+    res.status(500).json({ error: 'Failed to fetch document summary' });
+  }
+});
+
 router.get('/documents', requireAuth, requirePermission('document:search'), async (req, res) => {
   try {
     const { clause: scopeClause, params: scopeParams } = await buildDocumentScope(req);

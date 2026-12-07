@@ -8,9 +8,6 @@ export default defineConfig(function (_a) {
         server: {
             host: '0.0.0.0',
             port: 5173,
-            hmr: {
-                host: 'localhost'
-            },
             proxy: {
                 '/api': {
                     target: env.VITE_API_PROXY_TARGET || 'http://localhost:3000',
