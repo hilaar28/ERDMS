@@ -9,6 +9,7 @@ interface Document {
   mime_type?: string;
   created_at: string;
   class?: string;
+  security_classification?: string;
   file_number?: string;
   folio_number?: string;
 }
@@ -18,10 +19,11 @@ interface DocumentListProps {
   onAction?: (documentId: number, action: 'history' | 'collab') => void;
   onOpen?: (documentId: number) => void;
   showType?: boolean;
+  showCollaboration?: boolean;
   emptyMessage?: string;
 }
 
-const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen, showType = true, emptyMessage = 'No documents registered yet' }) => {
+const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen, showType = true, showCollaboration = true, emptyMessage = 'No documents registered yet' }) => {
   return (
     <div>
       <h2>Registered Documents</h2>
@@ -35,6 +37,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen
             {showType && (
               <th style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '2px solid #ddd' }}>Type</th>
             )}
+            <th style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '2px solid #ddd' }}>Security classification</th>
 <th style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '2px solid #ddd' }}>Created</th>
               <th style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '2px solid #ddd' }}>File No.</th>
               {onAction && (
@@ -55,6 +58,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen
               {showType && (
                 <td style={{ padding: '0.75rem' }}>{getFriendlyTypeName(doc.mime_type)}</td>
               )}
+              <td style={{ padding: '0.75rem' }}>{doc.security_classification || 'Level 3'}</td>
               <td style={{ padding: '0.75rem' }}>{new Date(doc.created_at).toLocaleString()}</td>
               <td style={{ padding: '0.75rem' }}>{doc.file_number || 'N/A'}</td>
               {onAction && (
@@ -75,21 +79,23 @@ const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen
                   >
                     History
                   </button>
-                  <button
-                    onClick={() => onAction(doc.id, 'collab')}
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      backgroundColor: '#17a2b8',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      fontSize: '0.8rem'
-                    }}
-                    title="View comments & workflow"
-                  >
-                    Collaborate
-                  </button>
+                  {showCollaboration && (
+                    <button
+                      onClick={() => onAction(doc.id, 'collab')}
+                      style={{
+                        padding: '0.3rem 0.6rem',
+                        backgroundColor: '#17a2b8',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '4px',
+                        cursor: 'pointer',
+                        fontSize: '0.8rem'
+                      }}
+                      title="View document comments"
+                    >
+                      Comments
+                    </button>
+                  )}
                 </td>
               )}
               {onOpen && (

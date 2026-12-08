@@ -12,6 +12,7 @@ import { requireDocumentAccess, requireDocumentWriteAccess, requireDocumentOwner
 import { getFolioNumbersByFileNumber, createFolioNumber } from '../models/classification.js';
 
 const router = express.Router();
+const ACCESS_CLASSIFICATIONS = new Set(['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5']);
 
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, 'uploads/'),
@@ -28,6 +29,18 @@ const upload = multer({ storage });
 router.post('/upload', requireAuth, upload.single('document'), async (req, res) => {
   try {
     const file = req.file;
+    const rejectUpload = async (message) => {
+      if (file?.path) {
+        try {
+          await fs.promises.unlink(file.path);
+        } catch (cleanupError) {
+          if (cleanupError.code !== 'ENOENT') {
+            console.error('Failed to remove rejected upload:', cleanupError);
+          }
+        }
+      }
+      return res.status(400).json({ error: message });
+    };
     const rawMetadata = req.body.documentMetadata;
 
     let metadata;
@@ -37,36 +50,69 @@ router.post('/upload', requireAuth, upload.single('document'), async (req, res) 
       metadata = { name: 'Untitled' };
     }
 
-    if (!file || !metadata?.name) {
-      return res.status(400).json({ error: 'Missing file or document name' });
+    if (!file || typeof metadata?.name !== 'string' || !metadata.name.trim()) {
+      return rejectUpload('Document name and file are required');
+    }
+
+    const securityClassification = metadata.securityClassification;
+    if (!ACCESS_CLASSIFICATIONS.has(securityClassification)) {
+      return rejectUpload('A valid security classification is required');
+    }
+
+    const classId = Number(metadata.classId);
+    const fileNumberId = Number(metadata.fileNumberId);
+    const folioNumber = typeof metadata.folioNumber === 'string' ? metadata.folioNumber.trim() : '';
+    if (!Number.isInteger(classId) || classId <= 0 || !Number.isInteger(fileNumberId) || fileNumberId <= 0 || !folioNumber) {
+      return rejectUpload('Class, file number, folio number and security classification are required');
+    }
+
+    const fileNumberResult = await pool.query(
+      `SELECT fn.file_number, fn.class_id, c.name AS class_name
+       FROM file_numbers fn
+       JOIN classes c ON c.id = fn.class_id
+       WHERE fn.id = $1`,
+      [fileNumberId]
+    );
+    const selectedFileNumber = fileNumberResult.rows[0];
+    if (!selectedFileNumber || Number(selectedFileNumber.class_id) !== classId) {
+      return rejectUpload('Select a valid class and file number');
     }
 
     const validation = await validateFile(file);
     if (!validation.valid) {
-      return res.status(400).json({ error: validation.reason });
+      return rejectUpload(validation.reason);
     }
 
-    let folioNumberId = metadata.folioNumberId || null;
+    let folioNumberId = null;
 
-    if (metadata.folioNumber && !folioNumberId && metadata.fileNumberId) {
-      const existingFolios = await getFolioNumbersByFileNumber(metadata.fileNumberId);
-      const existing = existingFolios.find(f => f.folio_number === metadata.folioNumber);
+    if (metadata.folioNumberId) {
+      const folioResult = await pool.query(
+        'SELECT id, folio_number FROM folio_numbers WHERE id = $1 AND file_number_id = $2',
+        [Number(metadata.folioNumberId), fileNumberId]
+      );
+      if (!folioResult.rows[0] || folioResult.rows[0].folio_number !== folioNumber) {
+        return rejectUpload('Select a valid folio number for this file number');
+      }
+      folioNumberId = folioResult.rows[0].id;
+    } else {
+      const existingFolios = await getFolioNumbersByFileNumber(fileNumberId);
+      const existing = existingFolios.find(f => f.folio_number === folioNumber);
       if (existing) {
         folioNumberId = existing.id;
       } else {
         const newFolio = await createFolioNumber(
-          metadata.fileNumberId,
-          metadata.folioNumber,
-          metadata.folioNumber
+          fileNumberId,
+          folioNumber,
+          folioNumber
         );
         folioNumberId = newFolio.id;
       }
     }
 
     const result = await pool.query(
-      'INSERT INTO documents (name, original_filename, stored_filename, file_path, file_size, mime_type, bucket_name, department, province, class, file_number, folio_number, class_id, file_number_id, folio_number_id, folder_id, created_by, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id',
+      'INSERT INTO documents (name, original_filename, stored_filename, file_path, file_size, mime_type, bucket_name, department, province, class, security_classification, file_number, folio_number, class_id, file_number_id, folio_number_id, folder_id, created_by, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) RETURNING id',
       [
-        metadata.name,
+        metadata.name.trim(),
         file.originalname,
         file.filename,
         path.join('uploads/', file.filename),
@@ -75,11 +121,12 @@ router.post('/upload', requireAuth, upload.single('document'), async (req, res) 
         process.env.MINIO_BUCKET || 'erkms-bucks',
         metadata.department || '',
         metadata.province || '',
-        metadata.class || '',
-        metadata.fileNumber || '',
-        metadata.folioNumber || '',
-        metadata.classId || null,
-        metadata.fileNumberId || null,
+        selectedFileNumber.class_name,
+        securityClassification,
+        selectedFileNumber.file_number,
+        folioNumber,
+        classId,
+        fileNumberId,
         folioNumberId,
         metadata.folderId || null,
         req.user?.id || null
@@ -89,7 +136,7 @@ router.post('/upload', requireAuth, upload.single('document'), async (req, res) 
     const documentId = result.rows[0].id;
 
     await createVersion(documentId, {
-      name: metadata.name,
+      name: metadata.name.trim(),
       original_filename: file.originalname,
       stored_filename: file.filename,
       file_path: path.join('uploads/', file.filename),
@@ -109,12 +156,13 @@ router.post('/upload', requireAuth, upload.single('document'), async (req, res) 
       resource_id: documentId,
       old_values: null,
       new_values: {
-        name: metadata.name,
+        name: metadata.name.trim(),
         original_filename: file.originalname,
         file_size: file.size,
         mime_type: file.mimetype,
         department: metadata.department || '',
-        province: metadata.province || ''
+        province: metadata.province || '',
+        security_classification: securityClassification
       },
       ip_address: req.ip,
       user_agent: req.get('User-Agent')
@@ -128,12 +176,13 @@ router.post('/upload', requireAuth, upload.single('document'), async (req, res) 
       resource_id: documentId,
       old_values: null,
       new_values: {
-        name: metadata.name,
+        name: metadata.name.trim(),
         original_filename: file.originalname,
         file_size: file.size,
         mime_type: file.mimetype,
         department: metadata.department || '',
-        province: metadata.province || ''
+        province: metadata.province || '',
+        security_classification: securityClassification
       },
       ip_address: req.ip,
       user_agent: req.get('User-Agent')
@@ -144,11 +193,12 @@ router.post('/upload', requireAuth, upload.single('document'), async (req, res) 
       documentId: documentId,
       document: {
         id: documentId,
-        name: metadata.name,
+        name: metadata.name.trim(),
         storedFilename: file.filename,
         department: metadata.department || '',
         province: metadata.province || '',
         class: metadata.class || '',
+        securityClassification,
         fileNumber: metadata.fileNumber || '',
         folioNumber: metadata.folioNumber || ''
       },

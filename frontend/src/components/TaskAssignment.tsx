@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getAuthHeaders, getRefreshToken, getToken, clearTokens } from '../utils/auth';
 import DocumentViewer from './DocumentViewer';
+import '../overdue.css';
 
 interface Task {
   id: number;
@@ -538,14 +539,16 @@ const TaskAssignment: React.FC<TaskAssignmentProps> = ({ API_URL }) => {
         const inProgress = myTasks.filter(t => t.status === 'in_progress');
         const completed = myTasks.filter(t => t.status === 'completed');
 
-        const renderTaskCard = (task: Task) => (
+        const renderTaskCard = (task: Task) => {
+          const isOverdue = task.status !== 'completed' && task.status !== 'cancelled' && !!task.due_date && new Date(task.due_date).getTime() < Date.now();
+          return (
           <div key={task.id} style={{
             padding: '0.75rem',
             backgroundColor: 'white',
             borderRadius: '6px',
             border: '1px solid #eee',
             marginBottom: '0.5rem'
-          }}>
+          }} className={isOverdue ? 'erdms-overdue-flash' : undefined}>
             <div style={{ fontWeight: 500, marginBottom: '0.25rem' }}>{task.title}</div>
             <div style={{ fontSize: '0.8rem', color: '#666', marginBottom: '0.25rem' }}>
               {task.document_name || 'No document'}
@@ -580,8 +583,8 @@ const TaskAssignment: React.FC<TaskAssignmentProps> = ({ API_URL }) => {
                 {task.priority}
               </span>
               {task.due_date && (
-                <span style={{ fontSize: '0.75rem', color: '#999' }}>
-                  {new Date(task.due_date).toLocaleDateString()}
+                <span className={isOverdue ? 'erdms-overdue-label' : undefined} style={{ fontSize: '0.75rem', color: isOverdue ? '#b91c1c' : '#999' }}>
+                  {isOverdue ? 'OVERDUE · ' : ''}{new Date(task.due_date).toLocaleDateString()}
                 </span>
               )}
             </div>
@@ -620,7 +623,8 @@ const TaskAssignment: React.FC<TaskAssignmentProps> = ({ API_URL }) => {
               )}
             </div>
           </div>
-        );
+          );
+        };
 
         return (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>

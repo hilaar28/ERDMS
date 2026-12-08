@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { getAuthHeaders, apiFetch } from '../utils/auth';
+import React, { useState } from 'react';
+import { getAuthHeaders } from '../utils/auth';
 
 interface IndexingModuleProps {
   API_URL: string;
@@ -9,26 +9,8 @@ const IndexingModule: React.FC<IndexingModuleProps> = ({ API_URL }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [tagQuery, setTagQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
-  const [documents, setDocuments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: string; text: string }>({ type: '', text: '' });
-  const [newTag, setNewTag] = useState('');
-
-  useEffect(() => {
-    fetchDocuments();
-  }, []);
-
-  const fetchDocuments = async () => {
-    try {
-      const response = await apiFetch(`${API_URL}/documents`);
-      if (response.ok) {
-        const data = await response.json();
-        setDocuments(data.data || []);
-      }
-    } catch (error) {
-      console.error('Failed to fetch documents:', error);
-    }
-  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,29 +45,6 @@ const IndexingModule: React.FC<IndexingModuleProps> = ({ API_URL }) => {
       setMessage({ type: 'error', text: 'Tag search failed' });
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleAddTag = async (docId: number) => {
-    if (!newTag.trim()) return;
-
-    try {
-      const response = await fetch(`${API_URL.replace('/documents', '/index')}/tags/${docId}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeaders()
-        },
-        body: JSON.stringify({ tag: newTag })
-      });
-
-      if (response.ok) {
-        setMessage({ type: 'success', text: 'Tag added successfully' });
-        setNewTag('');
-        fetchDocuments();
-      }
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Failed to add tag' });
     }
   };
 
@@ -169,7 +128,7 @@ const IndexingModule: React.FC<IndexingModuleProps> = ({ API_URL }) => {
         </div>
       )}
 
-      {searchResults.length > 0 ? (
+      {searchResults.length > 0 && (
         <div>
           <h3 style={{ color: '#333' }}>Search Results</h3>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -193,52 +152,6 @@ const IndexingModule: React.FC<IndexingModuleProps> = ({ API_URL }) => {
             </tbody>
           </table>
         </div>
-      ) : (
-        documents.length > 0 && (
-          <div>
-            <h3 style={{ color: '#333' }}>All Documents</h3>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ backgroundColor: '#f8fafc' }}>
-                  <th style={{ padding: '0.75rem', textAlign: 'left' }}>ID</th>
-                  <th style={{ padding: '0.75rem', textAlign: 'left' }}>Name</th>
-                  <th style={{ padding: '0.75rem', textAlign: 'left' }}>Add Tag</th>
-                </tr>
-              </thead>
-              <tbody>
-                {documents.map(doc => (
-                  <tr key={doc.id} style={{ borderBottom: '1px solid #eee' }}>
-                    <td style={{ padding: '0.75rem' }}>{doc.id}</td>
-                    <td style={{ padding: '0.75rem' }}>{doc.name}</td>
-                    <td style={{ padding: '0.75rem' }}>
-                      <input
-                        type="text"
-                        placeholder="Tag name"
-                        value={newTag}
-                        onChange={(e) => setNewTag(e.target.value)}
-                        style={{ padding: '0.25rem', border: '1px solid #ddd', borderRadius: '4px', marginRight: '0.5rem' }}
-                      />
-                      <button
-                        onClick={() => handleAddTag(doc.id)}
-                        style={{
-                          padding: '0.25rem 0.5rem',
-                          backgroundColor: '#fd7e14',
-                          color: 'white',
-                          border: 'none',
-                          borderRadius: '4px',
-                          cursor: 'pointer',
-                          fontSize: '0.8rem'
-                        }}
-                      >
-                        Add
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )
       )}
     </div>
   );

@@ -10,11 +10,13 @@ import CollaborationPanel from './CollaborationPanel';
 import RetentionModule from './RetentionModule';
 import AuditTrail from './AuditTrail';
 import TaskAssignment from './TaskAssignment';
+import ApprovalWorkflows from './ApprovalWorkflows';
 import NotificationCenter from './NotificationCenter';
 import DocumentViewer from './DocumentViewer';
 import ClassificationManagement from './ClassificationManagement';
 import FolderTree from './FolderTree';
 import { HorizontalBarChart, StackedBarChart, TrendLineChart } from './DashboardInfographics';
+import '../overdue.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api/documents';
 
@@ -304,7 +306,7 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     setSelectedDocumentId(null);
   };
 
-  const activeTasks = myTasks.filter(task => task.status !== 'completed');
+  const activeTasks = myTasks.filter(task => !['completed', 'cancelled'].includes(task.status));
   const now = Date.now();
   const weekFromNow = now + 7 * 24 * 60 * 60 * 1000;
   const overdueTasks = activeTasks.filter(task => task.due_date && new Date(task.due_date).getTime() < now);
@@ -375,6 +377,7 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     <button
       key={label}
       onClick={onClick}
+      className={label === 'Overdue' && value > 0 ? 'erdms-overdue-flash' : undefined}
       style={{
         padding: '1rem',
         border: `1px solid ${palette.border}`,
@@ -412,6 +415,7 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
     { id: 'audit', label: 'Immutable Audit Trail', icon: '🔐' },
     { id: 'notifications', label: 'Notifications', icon: '🔔' },
     { id: 'tasks', label: 'Task Management', icon: '📋' },
+    { id: 'approval-workflows', label: 'Approval Workflows', icon: '✅' },
   ];
 
   const renderModule = () => {
@@ -485,11 +489,11 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
                 </div>
                 {attentionTasks.length > 0 ? attentionTasks.map(task => {
                   const dueAt = task.due_date ? new Date(task.due_date) : null;
-                  const isOverdue = dueAt && dueAt.getTime() < Date.now();
+                  const isOverdue = !!dueAt && dueAt.getTime() < Date.now();
                   const isApproval = task.requirement_type === 'approval' || task.requirement_type === 'recommendation_approval';
                   const status = isOverdue ? 'Overdue' : isApproval ? 'Approval needed' : 'Due soon';
                   return (
-                    <button key={task.id} onClick={() => setActiveModule('tasks')} style={listActionStyle}>
+                    <button key={task.id} onClick={() => setActiveModule('tasks')} className={isOverdue ? 'erdms-overdue-flash' : undefined} style={listActionStyle}>
                       <span style={{ fontWeight: 600 }}>{task.title}</span>
                       <span style={{ color: isOverdue ? '#b91c1c' : '#64748b', fontSize: '0.78rem' }}>
                         {status}{dueAt ? ` · Due ${dueAt.toLocaleDateString()}` : ''}{task.document_name ? ` · ${task.document_name}` : ''}
@@ -558,14 +562,16 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
           <div>
             <h1 style={{ color: '#333', marginBottom: '1.5rem' }}>Document Versioning &amp; History</h1>
             <p style={{ color: '#666', marginBottom: '1rem' }}>
-              View version history and audit logs for all documents.
+              Browse folders to inspect document versions, restore an earlier copy, and review its audit history. Approval decisions are managed in Approval Workflows.
             </p>
-            <FolderTree API_URL={API_URL} selectedFolderId={selectedFileNumberId} onSelectFolder={handleSelectFolder} />
-            {documents.length > 0 ? (
-              <DocumentList documents={documents} onAction={handleDocumentAction} showType={true} onOpen={(id) => setViewingDocumentId(id)} />
+            <FolderTree API_URL={API_URL} selectedFolderId={selectedFileNumberId} onSelectFolder={handleSelectFolder} showAllDocuments={false} />
+            {selectedFileNumberId === null ? (
+              <p style={{ color: '#64748b', textAlign: 'center', padding: '1rem' }}>Select a file number folder to view its documents and version history.</p>
+            ) : documents.length > 0 ? (
+              <DocumentList documents={documents} onAction={handleDocumentAction} showType={true} showCollaboration={false} onOpen={(id) => setViewingDocumentId(id)} />
             ) : (
-              <div style={{ padding: '1rem', backgroundColor: '#fff3cd', borderRadius: '4px' }}>
-                No documents found. Register documents first in the Document Registration module.
+              <div style={{ padding: '1rem', color: '#64748b' }}>
+                No documents found in this folder.
               </div>
             )}
           </div>
@@ -586,6 +592,8 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
         return <NotificationCenter API_URL={API_URL} />;
       case 'tasks':
         return <TaskAssignment API_URL={API_URL} />;
+      case 'approval-workflows':
+        return <ApprovalWorkflows API_URL={API_URL} />;
       default:
         return null;
     }
@@ -622,7 +630,10 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
           {menuItems.map(item => (
             <button
               key={item.id}
-              onClick={() => setActiveModule(item.id)}
+              onClick={() => {
+                if (item.id === 'versioning') setSelectedFileNumberId(null);
+                setActiveModule(item.id);
+              }}
               style={{
                 display: 'block',
                 width: '100%',

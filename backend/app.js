@@ -23,6 +23,8 @@ import tasksRouter from './routes/tasks.js';
 import classificationRouter from './routes/classification.js';
 import foldersRouter from './routes/folders.js';
 import assistantRouter from './routes/assistant.js';
+import approvalWorkflowsRouter from './routes/approvalWorkflows.js';
+import { initializeApprovalWorkflowTables } from './models/approvalWorkflows.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -67,6 +69,7 @@ app.use('/api/tasks', tasksRouter);
 app.use('/api/classification', classificationRouter);
 app.use('/api/folders', foldersRouter);
 app.use('/api/assistant', assistantRouter);
+app.use('/api/approval-workflows', approvalWorkflowsRouter);
 
 // Health check
 app.get('/health', (req, res) => {
@@ -86,6 +89,7 @@ initClassificationSchema()
     await initializeRetentionTables();
     await initializeImmutableAudit();
     await initializeTaskTables();
+    await initializeApprovalWorkflowTables();
     await initializeJwtSecret();
     app.listen(PORT, () => {
       console.log(`ERDMS Server running on port ${PORT}`);

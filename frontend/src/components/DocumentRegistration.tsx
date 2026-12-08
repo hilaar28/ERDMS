@@ -8,6 +8,7 @@ interface DocumentRegistrationProps {
 }
 
 const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, onDocumentRegistered }) => {
+  const accessClassifications = ['Level 1', 'Level 2', 'Level 3', 'Level 4', 'Level 5'];
   const [newDocName, setNewDocName] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [classId, setClassId] = useState<number | null>(null);
@@ -16,6 +17,7 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
   const [className, setClassName] = useState('');
   const [fileNumber, setFileNumber] = useState('');
   const [folioNumber, setFolioNumber] = useState('');
+  const [securityClassification, setSecurityClassification] = useState('Level 3');
   const [classes, setClasses] = useState<{ id: number; name: string }[]>([]);
   const [fileNumbers, setFileNumbers] = useState<{ id: number; file_number: string }[]>([]);
   const [loading, setLoading] = useState(false);
@@ -97,6 +99,26 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
       return;
     }
 
+    if (!classId || !className.trim()) {
+      setMessage({ type: 'error', text: 'Please select a class' });
+      return;
+    }
+
+    if (!fileNumberId || !fileNumber.trim()) {
+      setMessage({ type: 'error', text: 'Please select a file number' });
+      return;
+    }
+
+    if (!folioNumber.trim()) {
+      setMessage({ type: 'error', text: 'A folio number is required. Select a file number to generate it.' });
+      return;
+    }
+
+    if (!accessClassifications.includes(securityClassification)) {
+      setMessage({ type: 'error', text: 'Please select a valid security classification' });
+      return;
+    }
+
     if (!selectedFile) {
       setMessage({ type: 'error', text: 'Please select a file to upload' });
       return;
@@ -111,6 +133,7 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
       formData.append('documentMetadata', JSON.stringify({
         name: newDocName.trim(),
         class: className,
+        securityClassification,
         fileNumber: fileNumber,
         folioNumber: folioNumber,
         classId: classId,
@@ -148,6 +171,7 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
       setFileNumberId(null);
       setFolioNumberId(null);
       setClassName('');
+      setSecurityClassification('Level 3');
       setFileNumber('');
       setFolioNumber('');
       setFileNumbers([]);
@@ -200,6 +224,7 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
             <input
               id="fileUpload"
               type="file"
+              required
               accept=".pdf,.doc,.docx,.xlsx,.xls,.xlsm,.jpg,.jpeg,.png,.txt"
               onChange={(e) => {
                 if (e.target.files && e.target.files[0]) {
@@ -229,6 +254,7 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
                 id="classId"
                 value={classId || ''}
                 onChange={handleClassChange}
+                required
                 style={{
                   width: '100%',
                   padding: '0.75rem',
@@ -252,6 +278,7 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
                 id="fileNumberId"
                 value={fileNumberId || ''}
                 onChange={handleFileNumberChange}
+                required
                 style={{
                   width: '100%',
                   padding: '0.75rem',
@@ -268,6 +295,30 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
             </div>
 
             <div style={{ marginBottom: '1rem' }}>
+              <label htmlFor="securityClassification" style={{ display: 'block', marginBottom: '0.5rem' }}>
+                Security classification
+              </label>
+              <select
+                id="securityClassification"
+                value={securityClassification}
+                onChange={(e) => setSecurityClassification(e.target.value)}
+                required
+                style={{
+                  width: '100%',
+                  padding: '0.75rem',
+                  border: '1px solid #ddd',
+                  borderRadius: '4px'
+                }}
+                disabled={loading}
+              >
+                {accessClassifications.map(level => <option key={level} value={level}>{level}</option>)}
+              </select>
+              <small style={{ display: 'block', marginTop: '0.35rem', color: '#64748b' }}>
+                New records default to Level 3.
+              </small>
+            </div>
+
+            <div style={{ marginBottom: '1rem' }}>
               <label htmlFor="folioNumber" style={{ display: 'block', marginBottom: '0.5rem' }}>
                 Folio Number (auto-generated)
               </label>
@@ -276,6 +327,7 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
                 type="text"
                 value={folioNumber || ''}
                 readOnly
+                required
                 style={{
                   width: '100%',
                   padding: '0.75rem',
@@ -289,14 +341,14 @@ const DocumentRegistration: React.FC<DocumentRegistrationProps> = ({ API_URL, on
 
             <button
             type="submit"
-            disabled={loading || !newDocName.trim() || !selectedFile}
+            disabled={loading || !newDocName.trim() || !classId || !fileNumberId || !folioNumber.trim() || !accessClassifications.includes(securityClassification) || !selectedFile}
             style={{
               padding: '0.75rem 1.5rem',
               backgroundColor: loading ? '#ccc' : '#6f42c1',
               color: 'white',
               border: 'none',
               borderRadius: '4px',
-              cursor: loading || !newDocName.trim() || !selectedFile ? 'not-allowed' : 'pointer'
+              cursor: loading || !newDocName.trim() || !classId || !fileNumberId || !folioNumber.trim() || !accessClassifications.includes(securityClassification) || !selectedFile ? 'not-allowed' : 'pointer'
             }}
             >
               {loading ? 'Uploading...' : 'Register Document'}

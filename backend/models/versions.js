@@ -64,31 +64,6 @@ export async function initializeVersioningTables() {
     `);
 
     await pool.query(`
-      CREATE TABLE IF NOT EXISTS document_workflow (
-        id SERIAL PRIMARY KEY,
-        document_id INTEGER UNIQUE REFERENCES documents(id) ON DELETE CASCADE,
-        status TEXT NOT NULL DEFAULT 'draft',
-        reviewer_id INTEGER REFERENCES users(id),
-        reviewed_at TIMESTAMP,
-        review_notes TEXT,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS idx_document_workflow_document_id ON document_workflow(document_id)
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS idx_document_workflow_status ON document_workflow(status)
-    `);
-
-    await pool.query(`
-      CREATE INDEX IF NOT EXISTS idx_document_workflow_reviewer_id ON document_workflow(reviewer_id)
-    `);
-
-    await pool.query(`
       CREATE TABLE IF NOT EXISTS document_comments (
         id SERIAL PRIMARY KEY,
         document_id INTEGER REFERENCES documents(id) ON DELETE CASCADE,
@@ -254,40 +229,6 @@ export async function getAllAuditLogs(filters = {}, limit = 100) {
   return result.rows;
 }
 
-export async function setWorkflowStatus(documentId, status, userId, notes = null) {
-  const result = await pool.query(
-    `INSERT INTO document_workflow (document_id, status, reviewer_id, reviewed_at, review_notes)
-    VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4)
-    ON CONFLICT (document_id)
-    DO UPDATE SET status = $2, reviewer_id = $3, reviewed_at = CURRENT_TIMESTAMP, review_notes = $4, updated_at = CURRENT_TIMESTAMP
-    RETURNING *`,
-    [documentId, status, userId, notes]
-  );
-
-  await createAuditLog({
-    document_id: documentId,
-    user_id: userId,
-    action: `workflow_${status}`,
-    resource_type: 'document_workflow',
-    resource_id: documentId,
-    old_values: null,
-    new_values: { status, notes }
-  });
-
-  return result.rows[0];
-}
-
-export async function getWorkflowStatus(documentId) {
-  const result = await pool.query(
-    `SELECT dw.*, u.username as reviewer_username, u.full_name as reviewer_full_name
-    FROM document_workflow dw
-    LEFT JOIN users u ON dw.reviewer_id = u.id
-    WHERE dw.document_id = $1`,
-    [documentId]
-  );
-  return result.rows[0];
-}
-
 export async function addComment(documentId, userId, comment, parentCommentId = null) {
   const result = await pool.query(
     `INSERT INTO document_comments (document_id, user_id, comment, parent_comment_id)
@@ -324,11 +265,8 @@ export async function getComments(documentId) {
 export async function getDocumentWithVersions(documentId) {
   const docResult = await pool.query('SELECT * FROM documents WHERE id = $1', [documentId]);
   const versions = await getVersions(documentId);
-  const workflow = await getWorkflowStatus(documentId);
-
   return {
     document: docResult.rows[0],
-    versions,
-    workflow: workflow || { status: 'draft', reviewer_id: null, reviewed_at: null, review_notes: null }
+    versions
   };
 }

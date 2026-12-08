@@ -28,6 +28,7 @@ export async function initIngestionSchema() {
         category VARCHAR(100),
         source VARCHAR(50),
         class VARCHAR(100),
+        security_classification VARCHAR(20) NOT NULL DEFAULT 'Level 3',
         file_number VARCHAR(100),
         folio_number VARCHAR(100),
         class_id INTEGER REFERENCES classes(id),
@@ -48,6 +49,7 @@ export async function initIngestionSchema() {
     await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE`);
     await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP`);
     await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS class VARCHAR(100)`);
+    await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS security_classification VARCHAR(20) NOT NULL DEFAULT 'Level 3'`);
     await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS file_number VARCHAR(100)`);
     await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS folio_number VARCHAR(100)`);
     await pool.query(`ALTER TABLE documents ADD COLUMN IF NOT EXISTS class_id INTEGER REFERENCES classes(id)`);

@@ -104,6 +104,8 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ API_URL }) => {
       case 'task_comment': return '💬';
       case 'workflow_approved': return '✅';
       case 'workflow_rejected': return '❌';
+      case 'approval_requested': return '📝';
+      case 'approval_decision': return '📣';
       default: return '🔔';
     }
   };
@@ -115,6 +117,8 @@ const NotificationCenter: React.FC<NotificationCenterProps> = ({ API_URL }) => {
       task_comment: 'New Comment',
       workflow_approved: 'Document Approved',
       workflow_rejected: 'Document Rejected',
+      approval_requested: 'Approval Requested',
+      approval_decision: 'Approval Update',
       document_upload: 'Document Uploaded',
       version_restore: 'Version Restored'
     };

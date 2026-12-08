@@ -8,8 +8,6 @@ import {
   restoreVersion,
   getAuditLog,
   getAllAuditLogs,
-  setWorkflowStatus,
-  getWorkflowStatus,
   addComment,
   getComments,
   getDocumentWithVersions,
@@ -99,47 +97,6 @@ router.get('/audit-log', requireAuth, async (req, res) => {
   } catch (error) {
     console.error('Error fetching audit log:', error);
     res.status(500).json({ error: 'Failed to fetch audit log' });
-  }
-});
-
-router.get('/documents/:id/workflow', requireAuth, async (req, res) => {
-  try {
-    const docId = parseInt(req.params.id);
-    const status = await getWorkflowStatus(docId);
-    if (!status) {
-      return res.json({ data: { status: 'draft', reviewer_id: null, reviewed_at: null, review_notes: null } });
-    }
-    res.json({ data: status });
-  } catch (error) {
-    console.error('Error fetching workflow status:', error);
-    res.status(500).json({ error: 'Failed to fetch workflow status' });
-  }
-});
-
-router.put('/documents/:id/workflow', requireAuth, requireDocumentWriteAccess, async (req, res) => {
-  try {
-    const docId = parseInt(req.params.id);
-    const { status, notes } = req.body;
-    const userId = req.user.id;
-
-    const docCheck = await pool.query('SELECT id FROM documents WHERE id = $1', [docId]);
-    if (docCheck.rowCount === 0) {
-      return res.status(404).json({ error: 'Document not found' });
-    }
-
-    const validStatuses = ['draft', 'in_review', 'approved', 'rejected'];
-    if (!validStatuses.includes(status)) {
-      return res.status(400).json({ error: 'Invalid status' });
-    }
-
-    const result = await setWorkflowStatus(docId, status, userId, notes);
-    res.json({
-      message: `Workflow status updated to ${status}`,
-      data: result
-    });
-  } catch (error) {
-    console.error('Error updating workflow:', error);
-    res.status(500).json({ error: 'Failed to update workflow' });
   }
 });
 

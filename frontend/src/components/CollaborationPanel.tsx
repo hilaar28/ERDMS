@@ -8,7 +8,6 @@ interface CollaborationPanelProps {
 const CollaborationPanel: React.FC<CollaborationPanelProps> = ({ documentId, API_URL }) => {
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState('');
-  const [workflowStatus, setWorkflowStatus] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: string; text: string }>({ type: '', text: '' });
   const [showAddComment, setShowAddComment] = useState(false);
@@ -17,7 +16,6 @@ const CollaborationPanel: React.FC<CollaborationPanelProps> = ({ documentId, API
 
   useEffect(() => {
     fetchComments();
-    fetchWorkflowStatus();
   }, [documentId]);
 
   const fetchComments = async () => {
@@ -32,21 +30,6 @@ const CollaborationPanel: React.FC<CollaborationPanelProps> = ({ documentId, API
       }
     } catch (error) {
       console.error('Failed to fetch comments:', error);
-    }
-  };
-
-  const fetchWorkflowStatus = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(`${versioningUrl}/documents/${documentId}/workflow`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
-      });
-      if (response.ok) {
-        const data = await response.json();
-        setWorkflowStatus(data.data || { status: 'draft' });
-      }
-    } catch (error) {
-      console.error('Failed to fetch workflow status:', error);
     }
   };
 
@@ -89,41 +72,6 @@ const CollaborationPanel: React.FC<CollaborationPanelProps> = ({ documentId, API
     }
   };
 
-  const handleWorkflowUpdate = async (status: string, notes = '') => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      setMessage({ type: 'error', text: 'Authentication required' });
-      return;
-    }
-
-    try {
-      const response = await fetch(`${versioningUrl}/documents/${documentId}/workflow`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ status, notes })
-      });
-
-      const data = await response.json();
-      if (response.ok) {
-        setMessage({ type: 'success', text: `Workflow status updated to ${status}` });
-        fetchWorkflowStatus();
-      } else {
-        setMessage({ type: 'error', text: data.error || 'Failed to update workflow' });
-      }
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Connection error' });
-    }
-  };
-
-  const workflowOptions = [
-    { value: 'in_review', label: 'Submit for Review', color: '#ffc107' },
-    { value: 'approved', label: 'Approve', color: '#fd7e14' },
-    { value: 'rejected', label: 'Reject', color: '#dc3545' },
-  ];
-
   return (
     <div style={{
       padding: '1.5rem',
@@ -131,7 +79,7 @@ const CollaborationPanel: React.FC<CollaborationPanelProps> = ({ documentId, API
       borderRadius: '8px',
       border: '1px solid #ddd'
     }}>
-      <h2 style={{ color: '#333', marginTop: '0' }}>Collaboration Panel (Doc: {documentId})</h2>
+      <h2 style={{ color: '#333', marginTop: '0' }}>Document Comments (Doc: {documentId})</h2>
 
       {message.text && (
         <div style={{
@@ -144,46 +92,6 @@ const CollaborationPanel: React.FC<CollaborationPanelProps> = ({ documentId, API
           {message.text}
         </div>
       )}
-
-      <div style={{ marginBottom: '2rem' }}>
-        <h3 style={{ color: '#333' }}>Workflow Status</h3>
-        <div style={{
-          padding: '0.75rem',
-          backgroundColor: '#ffffff',
-          borderRadius: '4px',
-          marginBottom: '1rem'
-        }}>
-          Current Status: <strong style={{
-            color: workflowStatus?.status === 'approved' ? '#fd7e14' :
-                   workflowStatus?.status === 'rejected' ? '#dc3545' :
-                   workflowStatus?.status === 'in_review' ? '#ffc107' : '#6c757d'
-          }}>{workflowStatus?.status || 'draft'}</strong>
-          {workflowStatus?.reviewer_full_name && (
-            <span style={{ marginLeft: '1rem', color: '#666', fontSize: '0.9rem' }}>
-              Reviewed by: {workflowStatus.reviewer_full_name}
-            </span>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {workflowOptions.map(opt => (
-            <button
-              key={opt.value}
-              onClick={() => handleWorkflowUpdate(opt.value)}
-              style={{
-                padding: '0.5rem 1rem',
-                backgroundColor: opt.color,
-                color: 'white',
-                border: 'none',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontSize: '0.85rem'
-              }}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      </div>
 
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
