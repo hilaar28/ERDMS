@@ -18,9 +18,10 @@ interface DocumentListProps {
   onAction?: (documentId: number, action: 'history' | 'collab') => void;
   onOpen?: (documentId: number) => void;
   showType?: boolean;
+  emptyMessage?: string;
 }
 
-const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen, showType = true }) => {
+const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen, showType = true, emptyMessage = 'No documents registered yet' }) => {
   return (
     <div>
       <h2>Registered Documents</h2>
@@ -114,7 +115,7 @@ const DocumentList: React.FC<DocumentListProps> = ({ documents, onAction, onOpen
             ))}
           </tbody>
         </table>
-        {documents.length === 0 && <p style={{ textAlign: 'center', color: '#666', marginTop: '2rem' }}>No documents registered yet</p>}
+        {documents.length === 0 && <p style={{ textAlign: 'center', color: '#666', marginTop: '2rem' }}>{emptyMessage}</p>}
       </div>
   );
 };

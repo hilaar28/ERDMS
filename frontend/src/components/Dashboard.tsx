@@ -545,8 +545,12 @@ const Dashboard: React.FC<{ onLogout?: () => void }> = ({ onLogout }) => {
         return (
           <div>
             <h1 style={{ color: '#333', marginBottom: '1.5rem' }}>Documents</h1>
-            <FolderTree API_URL={API_URL} selectedFolderId={selectedFileNumberId} onSelectFolder={handleSelectFolder} />
-            <DocumentList documents={documents} onAction={handleDocumentAction} showType={true} onOpen={(id) => setViewingDocumentId(id)} />
+            <FolderTree API_URL={API_URL} selectedFolderId={selectedFileNumberId} onSelectFolder={handleSelectFolder} showAllDocuments={false} />
+            {selectedFileNumberId !== null ? (
+              <DocumentList documents={documents} onAction={handleDocumentAction} showType={true} onOpen={(id) => setViewingDocumentId(id)} emptyMessage="No documents in this folder." />
+            ) : (
+              <p style={{ color: '#64748b', textAlign: 'center', padding: '1rem' }}>Select a file number folder to view its documents.</p>
+            )}
           </div>
         );
       case 'versioning':

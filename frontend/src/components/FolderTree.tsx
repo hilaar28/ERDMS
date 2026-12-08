@@ -22,9 +22,10 @@ interface FolderTreeProps {
   API_URL: string;
   selectedFolderId: number | null;
   onSelectFolder: (folderId: number | null) => void;
+  showAllDocuments?: boolean;
 }
 
-const FolderTree: React.FC<FolderTreeProps> = ({ API_URL, selectedFolderId, onSelectFolder }) => {
+const FolderTree: React.FC<FolderTreeProps> = ({ API_URL, selectedFolderId, onSelectFolder, showAllDocuments = true }) => {
   const [tree, setTree] = useState<ClassNode[]>([]);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
@@ -74,20 +75,22 @@ const FolderTree: React.FC<FolderTreeProps> = ({ API_URL, selectedFolderId, onSe
         </button>
       </div>
 
-      <div
-        onClick={() => onSelectFolder(null)}
-        style={{
-          padding: '0.4rem 0.5rem',
-          cursor: 'pointer',
-          marginBottom: '0.5rem',
-          backgroundColor: selectedFolderId === null ? '#e7f1ff' : 'transparent',
-          borderRadius: '4px',
-          fontSize: '0.9rem',
-          color: selectedFolderId === null ? '#0056b3' : '#333'
-        }}
-      >
-        🏠 All Documents
-      </div>
+      {showAllDocuments && (
+        <div
+          onClick={() => onSelectFolder(null)}
+          style={{
+            padding: '0.4rem 0.5rem',
+            cursor: 'pointer',
+            marginBottom: '0.5rem',
+            backgroundColor: selectedFolderId === null ? '#e7f1ff' : 'transparent',
+            borderRadius: '4px',
+            fontSize: '0.9rem',
+            color: selectedFolderId === null ? '#0056b3' : '#333'
+          }}
+        >
+          🏠 All Documents
+        </div>
+      )}
 
       {loading && <p style={{ fontSize: '0.85rem', color: '#666' }}>Loading...</p>}
       {!loading && tree.length === 0 && (
@@ -104,7 +107,7 @@ const FolderTree: React.FC<FolderTreeProps> = ({ API_URL, selectedFolderId, onSe
               display: 'flex',
               alignItems: 'center',
               padding: '0.4rem 0.5rem',
-              backgroundColor: selectedFolderId === null ? '#e7f1ff' : 'transparent',
+              backgroundColor: 'transparent',
               borderRadius: '4px',
               cursor: 'pointer'
             }}>
@@ -122,8 +125,8 @@ const FolderTree: React.FC<FolderTreeProps> = ({ API_URL, selectedFolderId, onSe
                 {isClassExpanded ? '▼' : '▶'}
               </button>
               <span
-                onClick={() => onSelectFolder(null)}
-                style={{ flex: 1, fontSize: '0.9rem', color: '#333', fontWeight: 500 }}
+                onClick={() => toggleExpand(cls.id)}
+                style={{ flex: 1, fontSize: '0.9rem', color: '#333', fontWeight: 500, cursor: 'pointer' }}
               >
                 📂 {cls.name}
               </span>
